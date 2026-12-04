@@ -5,7 +5,7 @@ Detection validation of a segmented, hardened enterprise network using MITRE ATT
 
 DEPI (Digital Egypt Pioneers Initiative) graduation project · Track: **Cyber Security Incident Response Analyst** · Group One · Instructor: Mohamed Saeed · December 2026
 
-[**Live interactive architecture**](https://elbulbol.github.io/purple-team-cyber-range-DEPI_project/) · [Documentation (PDF)](docs/Purple_Team_Cyber_Range_Documentation.pdf) · [Presentation (PPTX)](presentation/Purple_Team_Cyber_Range.pptx) · [Infographic](infographic/Purple_Team_Cyber_Range_Infographic.png)
+[**Live interactive architecture**](https://elbulbol.github.io/purple-team-cyber-range-DEPI_project/) · [Documentation (PDF)](docs/Purple_Team_Cyber_Range_Documentation.pdf) · [Sigma rule documentation](Sigma_Rules_Documentation.md) · [Presentation (PPTX)](presentation/Purple_Team_Cyber_Range.pptx) · [Infographic](infographic/Purple_Team_Cyber_Range_Infographic.png)
 
 ![Interactive architecture model walking through the attack path, segmentation, telemetry and alerting scenarios](assets/architecture-animation.gif)
 
@@ -19,6 +19,8 @@ DEPI (Digital Egypt Pioneers Initiative) graduation project · Track: **Cyber Se
 - [Hosts](#hosts)
 - [Defensive stack](#defensive-stack)
 - [Detection rules](#detection-rules)
+- [Sigma authoring and conversion](#sigma-authoring-and-conversion)
+- [Rule validation](#rule-validation)
 - [Alert bot](#alert-bot)
 - [The purple team exercise](#the-purple-team-exercise)
 - [Results](#results)
@@ -204,14 +206,60 @@ The user workstation (`WS01`, 10.10.10.10) is part of the built range but was no
 
 ## Detection rules
 
-All 21 rules were written **before** testing started:
-- **Schedule:** every rule runs each minute, except the IPS rule, which runs every two minutes.
-- **Threshold rules (10):** group events by a field such as the source IP and alert when a count is reached inside the look-back window.
-- **Query rules (11):** fire on a single matching event.
+The [`detection-rules/`](detection-rules/) directory contains **21 custom [Sigma](https://github.com/SigmaHQ/sigma) rules**. Sigma is an open, vendor-agnostic detection-rule format; its official [SigmaHQ repository](https://github.com/SigmaHQ/sigma) provides the specification, tooling and community rule collection. The rules here are the readable, version-controlled detection logic for this range. Each file records the data source, event fields, detection condition, expected false positives, severity and MITRE ATT&CK tags. The comment at the start of each file preserves the matching Elastic Security rule ID and its deployed schedule, look-back period, risk score and enabled state.
 
-Two files in [`detection-rules/`](detection-rules/):
-- [`rules.json`](detection-rules/rules.json): the full export of the 21 rules.
-- [`fix_attack_mapping.py`](detection-rules/fix_attack_mapping.py): writes the MITRE ATT&CK mapping onto the rules through the Kibana API.
+The rules were written **before** testing started, so a test outcome measures the control rather than a rule created after an attack was observed.
+
+### How a rule becomes an alert
+
+```text
+Host, firewall, web and honeypot telemetry
+                  |
+                  v
+Elastic Agent / firewall syslog -> Elasticsearch data streams
+                  |
+                  v
+Elastic Security detection rule evaluates the matching fields
+                  |
+                  v
+Security alert -> Discord alert bot -> SOC channel
+```
+
+1. Elastic Agents collect Windows events, nginx, Cowrie, system and database logs. The firewalls send syslog and Suricata EVE JSON to Fleet.
+2. Elastic normalizes the records into fields used by the rules, such as `event.code`, `source.ip`, `url.original`, `process.command_line` and `winlog.event_data.TargetUserName`.
+3. The deployed Elastic rule uses the corresponding detection logic. Most rules run every minute; the Suricata IPS rule runs every two minutes.
+4. A match creates an Elastic Security alert. [`alert-bot/bot.py`](alert-bot/bot.py) polls the alerts index every 10 seconds and posts the alert to Discord.
+
+The YAML is portable Sigma detection content; it is not an automatic Kibana export. The deployment values in the header comments document the Elastic Security rule configuration that was used in this lab. When adapting a rule to another environment, verify the target field mappings, index/data view, schedule and exclusions before enabling it.
+
+### Sigma authoring and conversion
+
+Each detection was first authored as a Sigma YAML rule, then converted into the Elastic Security rule that runs in the lab. Single-event Sigma logic becomes an Elastic Security **query rule**; Sigma correlation logic becomes an Elastic Security **threshold rule** with the corresponding group-by field, five-minute window and count or cardinality requirement. This separates readable, portable detection design from SIEM-specific execution.
+
+The conversion also maps the Sigma log source and event fields to the Elasticsearch data view, KQL filters, schedule, look-back period, severity, risk score and ATT&CK metadata. The resulting Elastic alert is then picked up by the Discord bot. See the dedicated [Sigma authoring and conversion guide](Sigma_Rules_Documentation.md) for the workflow, field mapping and an end-to-end password-spraying example. The same material is included as Appendix G in the [project documentation PDF](docs/Purple_Team_Cyber_Range_Documentation.pdf).
+
+### Rule types and anatomy
+
+- **11 single-event rules** create an alert when one event meets the `detection` condition. Examples include a successful Cowrie login, an AD honeytoken authentication and a Windows event log clear.
+- **10 threshold rules** have a primary event selection followed by a Sigma `correlation` document. They group matching events by a value such as `source.ip` or `session` over five minutes, then alert only when the count or distinct-value threshold is met. This reduces noise from isolated failures while detecting scanning and password attacks.
+
+```yaml
+title: Example detection
+logsource:                         # Product and log channel expected
+  product: windows
+  service: security
+detection:
+  selection:                       # Events to select
+    event.code: '4625'
+  condition: selection             # Boolean expression over selections
+tags:                              # ATT&CK and local context
+- attack.t1110
+falsepositives:                    # Triage context
+- Misconfigured client
+level: high                        # Analyst-facing severity
+```
+
+For threshold files, the second YAML document begins after `---` and contains `correlation`, including the grouping field, the five-minute `timespan` and the required count. For example, the password-spray rule requires at least five failed logons **and** five distinct target usernames from the same source IP in five minutes.
 
 | Rule | Area | Type | Severity · risk | ATT&CK | Alerts |
 |---|---|---|---|---|---|
@@ -238,21 +286,40 @@ Two files in [`detection-rules/`](detection-rules/):
 | Windows new service installed | Windows | Query | Medium 47 | T1543.003 | 1 |
 | **Total** | | | | | **470** |
 
-Example rule logic (KQL):
+### Important detection logic
 
 ```text
-# HONEYTOKEN fake account used · Query · Critical 99 · T1078.002
+# HONEYTOKEN fake account used · single event · Critical 99 · T1078.002
 event.code : ("4624" or "4625" or "4768" or "4771" or "4776")
 and winlog.event_data.TargetUserName : "svc_backup"
 
-# DC01 Kerberoasting · Query · High 73 · T1558.003
+# DC01 Kerberoasting · single event · High 73 · T1558.003
 event.code : "4769" and winlog.event_data.TicketEncryptionType : "0x17"
 and not ServiceName : *$ and not ServiceName : "krbtgt"
 
-# DC01 password spraying · Threshold · High 73 · T1110.003
+# DC01 password spraying · threshold · High 73 · T1110.003
 event.code : "4625" and source.ip : * and not source.ip : ("127.0.0.1" or "::1")
 group by source.ip, at least 5 events and 5 distinct TargetUserName
 ```
+
+The honeytoken rule is intentionally high confidence: `svc_backup` is a decoy account and has no valid business use. The Kerberoasting rule filters machine accounts and `krbtgt` to avoid normal Kerberos traffic. The password-spray rule excludes local loopback activity and requires username diversity, distinguishing spraying from repeated guesses against one account.
+
+### Tuning and triage
+
+- Treat a rule's `falsepositives` field as a starting point for investigation, not as permission to close an alert automatically.
+- Keep the benign exclusions narrow. For example, the honeypot-outbound rule excludes only known DNS, metadata and mDNS traffic; it alerts on other blocked egress from the decoy.
+- Do not enable the SSH-tunnel honeypot rule until the Cowrie event mapping has been verified in the target Elastic data stream. It is intentionally disabled in the lab.
+- Re-test the associated ATT&CK technique after changing a threshold, filter or field mapping. A rule is only coverage when its telemetry and alert have both been observed.
+
+## Rule validation
+
+Validate the committed Sigma syntax and conditions from the repository root:
+
+```bash
+sigma check detection-rules/*.yml
+```
+
+The rules parse without rule or condition errors. Sigma currently reports advisory findings for the lab-specific `custom.*` tags, quoted numeric event IDs and two ATT&CK-tag taxonomy checks; these do not change the deployed Elastic matching logic. Review and resolve them before contributing the rules to a shared upstream Sigma repository.
 
 ## Alert bot
 
@@ -408,6 +475,7 @@ Instructor: **Mohamed Saeed** · DEPI · Group One
 ```text
 .
 ├── index.html                    Interactive architecture model (served by GitHub Pages)
+├── Sigma_Rules_Documentation.md  Sigma authoring and Elastic conversion guide
 ├── docs/
 │   └── Purple_Team_Cyber_Range_Documentation.pdf
 ├── presentation/
@@ -418,8 +486,10 @@ Instructor: **Mohamed Saeed** · DEPI · Group One
 ├── diagrams/
 │   └── high-level-architecture.mmd   Detailed Mermaid design diagram
 ├── detection-rules/
-│   ├── rules.json                    Export of the 21 Kibana detection rules
-│   └── fix_attack_mapping.py         Writes the ATT&CK mapping onto the rules
+│   ├── DC01_-_*.yml                  Active Directory Sigma rules
+│   ├── HONEYPOT_-_*.yml              Cowrie and deception Sigma rules
+│   ├── Web_Target_-_*.yml            nginx Sigma rules
+│   └── ...                           Firewall, Suricata and Windows Sigma rules
 ├── alert-bot/
 │   ├── bot.py                        Elastic Security → Discord alert bot
 │   ├── requirements.txt
@@ -441,14 +511,6 @@ To keep the credentials safe:
 - Use a dedicated read-only Elasticsearch account or API key that can read only the alerts index.
 - Make `.env` readable only by the service account.
 - Never commit `.env`; it is already in `.gitignore`.
-
-To re-apply the ATT&CK mapping to the rules:
-
-```bash
-export KB_PASS='...'          # Kibana user password
-python3 detection-rules/fix_attack_mapping.py            # dry run
-python3 detection-rules/fix_attack_mapping.py --apply --insecure
-```
 
 ## GitHub Pages
 
