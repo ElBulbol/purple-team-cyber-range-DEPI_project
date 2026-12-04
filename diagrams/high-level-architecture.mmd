@@ -1,0 +1,83 @@
+%%{init: {"theme": "base", "themeVariables": {"lineColor": "#1565C0", "edgeLabelBackground": "#FFFFFF"}}}%%
+flowchart LR
+    Internet(["Internet / Attacker<br>libvirt default NAT 192.168.122.0/24 (host virbr0 192.168.122.1)<br>Host routes 192.168.10.0/24 and 10.10.10.0/24 via pfSense WAN"])
+    Discord["Discord<br>SOC alert channel"]
+
+    EdgeFW["Edge Firewall<br>libvirt: Pfsense - NICs: default / edge-zone / mgmt-zone<br>pfSense CE 2.8.x<br>+ Suricata IDS/IPS - WAN iface<br>WAN IP: 192.168.122.124/24<br>LAN IP: 192.168.10.1/24<br>MGMT IP: 10.99.99.10/24"]
+    InternalFW["Internal Firewall<br>libvirt: opensense_transit - NICs: edge-zone (WAN) / internal-zone (LAN) / mgmt-zone<br>OPNsense<br>+ Suricata IDS - transit iface<br>WAN IP: 192.168.10.40/24 (to pfSense, same L2 as DMZ hosts)<br>LAN IP: 10.10.10.1/24<br>MGMT IP: 10.99.99.20/24"]
+
+    subgraph Edge ["Zone 1: Perimeter / DMZ - edge-zone (virbr1) - 192.168.10.0/24"]
+        WebTarget["Web Target<br>libvirt: debian_(vul) - NICs: edge-zone / mgmt-zone - host.name: web<br>Debian 12 netinst<br>nginx web server<br>Elastic Agent - Web Target Policy (system + nginx)<br>Logs: nginx access + error, system, auth, syslog<br>Host IP: 192.168.10.20/24<br>MGMT IP: 10.99.99.30/24"]
+        EdgeHoneypot["Edge Honeypot - decoy<br>libvirt: debian_edge_honeypot - NICs: edge-zone / mgmt-zone - host.name: edgefdebian<br>Debian 12 netinst<br>Cowrie SSH honeypot - fake SSH :22 redirected to :2222<br>Elastic Agent 9.3.8 - Honeypot Policy<br>Logs: cowrie, cowrie_diag, auditd, FIM, auth, syslog<br>Host IP: 192.168.10.30/24 (enp1s0)<br>MGMT IP: 10.99.99.40/24 (enp7s0)<br>Real SSH admin: 10.99.99.40:2200"]
+    end
+
+
+    subgraph Enterprise ["Zone 2: Internal Enterprise - internal-zone (virbr3) - 10.10.10.0/24"]
+        DataTier["Data Tier<br>libvirt: Debian_server_data_tier - NICs: internal-zone / mgmt-zone - host.name: debian<br>Debian 12 netinst<br>PostgreSQL 16 + pgaudit + pg_stat_statements<br>Elastic Agent 9.3.8 - Data Tier Policy<br>Logs: postgresql activity / statement / database / bgwriter / log, auditd, FIM, system<br>Host IP: 10.10.10.30/24 (enp1s0)<br>MGMT IP: 10.99.99.50/24 (enp7s0)"]
+        IdentityTier["Identity Tier - DC01 (domain LAB)<br>libvirt: Windows_server_2022 - NICs: internal-zone / mgmt-zone - host.name: dc01<br>Windows Server 2022 Standard Eval, Server Core<br>AD DC + dcept honeytokens<br>Elastic Agent 9.3.8 - Identity Tier Policy (namespace identity)<br>Admin SSH: 10.99.99.60:22 (mgmt only)<br>Host IP: 10.10.10.20/24<br>MGMT IP: 10.99.99.60/24 (NIC MGMT)"]
+        UserTier["User Tier - DESKTOP-GHF2BKH<br>libvirt: win11_WS01 - NICs: internal-zone / mgmt-zone<br>Windows LTSC Eval (10 or 11 - TBC)<br>Workgroup - not joined to LAB<br>Elastic Agent 9.3.8 - User Tier Policy (namespace users)<br>Host IP: 10.10.10.10/24 (NIC INT)<br>MGMT IP: 10.99.99.70/24 (NIC MGMT, no gateway)"]
+    end
+
+    subgraph Mgmt ["Zone 3: Management / Monitoring - mgmt-zone (virbr-mgmt) isolated network - 10.99.99.0/24"]
+        FleetServer["Fleet Server - log collector<br>Host IP: 10.99.99.1/24<br>Fleet Server HTTPS :8220<br>pfSense integration - UDP input :9001<br>OPNsense integration - UDP input :9002<br>Legacy Custom UDP :9003 - duplicate inputs, DEGRADED (fix pending)<br>Custom datasets arriving via this host: pfsense_eve, opnsense_eve, webapp<br>Agent 9.3.8 - Fleet Server Policy rev 22"]
+        SIEMPlatform["SIEM Platform<br>Elastic Stack 9.3.4 (verified) - single node, cluster yellow<br>Elasticsearch HTTPS :9200 + Kibana :5601<br>runs natively on the Arch host (elbulbol-arch)<br>Host IP: 10.99.99.1/24<br>Detection rules fired so far: 18 rules, 178 alerts<br>(IPS Suricata, firewall port scan, web scanner, HONEYPOT x6, HONEYTOKEN, DC01 x6, Windows x2)"]
+        AlertBot["Alert Bot<br>Python bot.py on the Arch host<br>Polls Elasticsearch alerts every 10s<br>Manual start only: siem start bot"]
+        Legend["Notes<br>Firewalls are boundary devices between zones, not zones themselves<br>Namespaces: identity = DC01, users = User Tier, default = all others<br>Every VM has a 2nd NIC on mgmt-zone (one flat L2 bridge)<br>edge-zone, internal-zone, mgmt-zone are isolated libvirt networks (no NAT)<br>Data views: Firewalls, honeypot, data_base_logs, Web, Identity Tier - DC01, windows"]
+    end
+
+    Internet -->|"WAN IP: 192.168.122.124/24"| EdgeFW
+
+    FleetServer -.-|"pfSense integration - UDP syslog<br>10.99.99.10 to 10.99.99.1:9001<br>pfsense.log + pfsense_eve (Suricata EVE JSON) both receiving data"| EdgeFW
+    FleetServer -.-|"OPNsense integration - UDP syslog<br>10.99.99.20 to 10.99.99.1:9002<br>opnsense_eve (Suricata EVE JSON) receiving data<br>no OPNsense syslog data stream seen - verify :9002"| InternalFW
+
+    SIEMPlatform -.-|"Elastic Agent - outbound from 10.99.99.30<br>Control: HTTPS 8220 Fleet<br>Data: HTTPS 9200 Elasticsearch<br>nginx + system logs (rsyslog to UDP 9003: sender not ruled out)"| WebTarget
+    SIEMPlatform -.-|"Elastic Agent - outbound from 10.99.99.40<br>Control: HTTPS 8220 Fleet<br>Data: HTTPS 9200 Elasticsearch<br>Cowrie, auditd, FIM, system logs"| EdgeHoneypot
+    SIEMPlatform -.-|"Elastic Agent - outbound from 10.99.99.50<br>Control: HTTPS 8220 Fleet<br>Data: HTTPS 9200 Elasticsearch<br>PostgreSQL logs + metrics, pgaudit, auditd, FIM, system logs"| DataTier
+    SIEMPlatform -.-|"Elastic Agent - outbound from 10.99.99.60<br>Control: HTTPS 8220 Fleet<br>Data: HTTPS 9200 Elasticsearch<br>Windows Security / System / Application, PowerShell + Operational, Defender<br>AD channels: Directory Service, DFS Replication, Group Policy<br>system metrics (no dcept-specific data stream - honeytoken rule works from Windows events)"| IdentityTier
+    SIEMPlatform -.-|"Elastic Agent - outbound from 10.99.99.70<br>Control: HTTPS 8220 Fleet<br>Data: HTTPS 9200 Elasticsearch<br>Windows Security / System / Application, PowerShell + Operational, Defender, AppLocker EXE+DLL<br>(Sysmon not installed)"| UserTier
+
+    EdgeFW -->|"FW/GW: 192.168.10.1/24"| WebTarget
+    EdgeFW -->|"FW/GW: 192.168.10.1/24"| EdgeHoneypot
+    EdgeFW ==>|"Segmentation Boundary<br>pfSense 192.168.10.1/24 to OPNsense WAN 192.168.10.40/24"| InternalFW
+    InternalFW -->|"GW: 10.10.10.1/24"| DataTier
+    InternalFW -->|"GW: 10.10.10.1/24"| IdentityTier
+    InternalFW -->|"GW: 10.10.10.1/24"| UserTier
+    WebTarget -->|"App Traffic<br>via OPNsense WAN 192.168.10.40/24<br>(same L2 segment, does not cross pfSense)"| InternalFW
+
+    SIEMPlatform -->|"Alerts - polled every 10s"| AlertBot
+    AlertBot -->|"HTTPS - alert card + Kibana buttons"| Discord
+
+    classDef internet fill:#FCE4EC,stroke:#AD1457,stroke-width:2px,color:#880E4F
+    classDef edgeZone fill:#FDECEA,stroke:#C62828,stroke-width:2px,color:#7F1D1D
+    classDef segZone fill:#FFF3E0,stroke:#EF6C00,stroke-width:2px,color:#7C2D12
+    classDef mgmtZone fill:#E3F2FD,stroke:#1565C0,stroke-width:2px,color:#0D47A1
+    classDef entZone fill:#E8F5E9,stroke:#2E7D32,stroke-width:2px,color:#1B5E20
+    classDef honeyZone fill:#F3E5F5,stroke:#7B1FA2,stroke-width:2px,color:#4A148C,stroke-dasharray:4 3
+    classDef noteBox fill:#FFFDE7,stroke:#F9A825,stroke-width:1px,color:#5D4037,stroke-dasharray:3 3
+    classDef botBox fill:#EDE7F6,stroke:#5E35B1,stroke-width:2px,color:#311B92
+
+    class Internet internet
+    class EdgeFW,WebTarget edgeZone
+    class InternalFW segZone
+    class FleetServer,SIEMPlatform mgmtZone
+    class DataTier,IdentityTier,UserTier entZone
+    class EdgeHoneypot honeyZone
+    class Legend noteBox
+    class AlertBot,Discord botBox
+
+    style Mgmt fill:#F5FAFF,stroke:#1565C0,stroke-width:2px,color:#0D47A1
+    style Edge fill:#FFF7F6,stroke:#C62828,stroke-width:2px,color:#7F1D1D
+    style Enterprise fill:#F6FBF6,stroke:#2E7D32,stroke-width:2px,color:#1B5E20
+
+    %% Link colors (0-based order of the links above)
+    %% 0 Internet->EdgeFW | 1,2 firewall syslog | 3-7 agent links (web, honeypot, data, identity, user) | 8,9 EdgeFW->targets
+    %% 10 segmentation boundary | 11,12,13 OPNsense->tiers | 14 web target app traffic
+    %% 15 SIEM->Alert Bot | 16 Alert Bot->Discord
+    linkStyle 0 stroke:#C62828,stroke-width:3px
+    linkStyle 1,2 stroke:#1565C0,stroke-width:3px
+    linkStyle 3,4,5,6,7 stroke:#7B1FA2,stroke-width:2px
+    linkStyle 8,9 stroke:#C62828,stroke-width:2px
+    linkStyle 10 stroke:#EF6C00,stroke-width:4px
+    linkStyle 11,12,13 stroke:#2E7D32,stroke-width:2px
+    linkStyle 14 stroke:#D81B60,stroke-width:2.5px
+    linkStyle 15,16 stroke:#5E35B1,stroke-width:2.5px

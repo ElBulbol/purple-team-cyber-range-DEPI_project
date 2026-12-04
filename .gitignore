@@ -1,0 +1,9 @@
+# secrets and runtime state of the alert bot
+.env
+alert-bot/.env
+alert-bot/state.json
+alert-bot/status.json
+alert-bot/state.txt
+alert-bot/alerts.jsonl
+.venv/
+__pycache__/
