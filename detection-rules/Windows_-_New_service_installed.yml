@@ -1,0 +1,23 @@
+# Kibana rule_id: lab-windows-service-installed | index: logs-* | interval: 1m | from: now-5m | risk_score: 47 | enabled: true
+title: Windows - New service installed
+id: 4f69b7b4-fea6-4f30-94ce-52dc3a8bcc9c
+status: experimental
+description: Event 7045 in the System log
+author: Purple Team Cyber Range
+date: '2026-11-26'
+tags:
+- attack.persistence
+- attack.t1543.003
+- custom.lab
+- custom.windows
+- custom.persistence
+logsource:
+  product: windows
+  service: system
+detection:
+  selection:
+    event.code: '7045'
+  condition: selection
+falsepositives:
+- Software installs
+level: medium

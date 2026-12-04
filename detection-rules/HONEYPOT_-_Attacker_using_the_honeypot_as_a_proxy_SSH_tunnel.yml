@@ -1,0 +1,23 @@
+# Kibana rule_id: lab-honeypot-tunnel | index: logs-* | interval: 1m | from: now-5m | risk_score: 73 | enabled: false
+title: HONEYPOT - Attacker using the honeypot as a proxy (SSH tunnel)
+id: fc072e1f-6467-449e-a734-a64a5641bf49
+status: experimental
+description: A port-forward request through the fake SSH server
+author: Purple Team Cyber Range
+date: '2026-11-26'
+tags:
+- attack.command-and-control
+- attack.t1090
+- attack.t1572
+- custom.lab
+- custom.honeypot
+- custom.cowrie
+logsource:
+  product: cowrie
+detection:
+  selection:
+    eventid: cowrie.direct-tcpip.request
+  condition: selection
+falsepositives:
+- None, honeypot
+level: high

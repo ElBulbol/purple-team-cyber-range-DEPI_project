@@ -1,0 +1,28 @@
+# Kibana rule_id: lab-dc01-kerberoasting | index: logs-* | interval: 1m | from: now-360s | risk_score: 73 | enabled: true
+title: DC01 - Kerberoasting (RC4 service ticket request)
+id: 2ce41187-1beb-49c7-a02d-68c12cefa751
+status: experimental
+description: Kerberos service ticket with RC4 encryption for a non-machine account
+author: Purple Team Cyber Range
+date: '2026-11-26'
+tags:
+- attack.credential-access
+- attack.t1558.003
+- custom.lab
+- custom.windows
+- custom.kerberos
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    event.code: '4769'
+    winlog.event_data.TicketEncryptionType: '0x17'
+  filter_machine:
+    winlog.event_data.ServiceName|endswith: $
+  filter_krbtgt:
+    winlog.event_data.ServiceName: krbtgt
+  condition: selection and not 1 of filter_*
+falsepositives:
+- Legacy apps that require RC4
+level: high

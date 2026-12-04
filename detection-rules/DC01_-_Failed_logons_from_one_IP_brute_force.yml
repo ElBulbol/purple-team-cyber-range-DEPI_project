@@ -1,0 +1,44 @@
+# Kibana rule_id: lab-dc01-brute-force | index: logs-* | interval: 1m | from: now-360s | risk_score: 73 | enabled: true
+# Kibana threshold: field source.ip, value 10
+title: DC01 - Failed logons from one IP (brute force)
+name: dc01_failed_logons_from_one_ip_brute_force
+id: 1b99cc03-adfb-4455-a666-71ce8306f9dd
+status: experimental
+description: 10+ failed Windows logons (4625) from the same source IP in 5 minutes
+author: Purple Team Cyber Range
+date: '2026-11-26'
+tags:
+- attack.credential-access
+- attack.t1110
+- custom.lab
+- custom.windows
+- custom.credential-access
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    event.code: '4625'
+  condition: selection
+falsepositives:
+- Misconfigured services
+level: high
+---
+title: DC01 - Failed logons from one IP (brute force) (threshold)
+id: a85e3398-b1db-56fc-a48a-aa6413c37bde
+status: experimental
+description: 10+ failed Windows logons (4625) from the same source IP in 5 minutes
+author: Purple Team Cyber Range
+date: '2026-11-26'
+correlation:
+  type: event_count
+  rules:
+  - dc01_failed_logons_from_one_ip_brute_force
+  group-by:
+  - source.ip
+  timespan: 5m
+  condition:
+    gte: 10
+falsepositives:
+- Misconfigured services
+level: high

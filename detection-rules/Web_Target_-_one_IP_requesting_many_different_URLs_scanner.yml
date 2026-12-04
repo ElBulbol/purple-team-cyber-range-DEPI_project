@@ -1,0 +1,45 @@
+# Kibana rule_id: lab-web-url-scan | index: logs-* | interval: 1m | from: now-5m | risk_score: 47 | enabled: true
+# Kibana threshold: field source.ip, value 30, cardinality url.original >= 30
+title: Web Target - one IP requesting many different URLs (scanner)
+name: web_target_one_ip_requesting_many_different_urls_scanner
+id: 12b16415-dc85-4ec0-8341-d9227fad1f39
+status: experimental
+description: 30+ distinct URLs from one IP in 5 minutes, any status code
+author: Purple Team Cyber Range
+date: '2026-11-26'
+tags:
+- attack.reconnaissance
+- attack.t1595.003
+- custom.lab
+- custom.web
+- custom.recon
+logsource:
+  category: webserver
+  product: nginx
+detection:
+  selection:
+    event.dataset: nginx.access
+  condition: selection
+falsepositives:
+- Crawlers, lab testing
+level: medium
+---
+title: Web Target - one IP requesting many different URLs (scanner) (threshold)
+id: dd855219-160f-5690-ba1a-9035324dadaf
+status: experimental
+description: 30+ distinct URLs from one IP in 5 minutes, any status code
+author: Purple Team Cyber Range
+date: '2026-11-26'
+correlation:
+  type: value_count
+  rules:
+  - web_target_one_ip_requesting_many_different_urls_scanner
+  group-by:
+  - source.ip
+  timespan: 5m
+  condition:
+    gte: 30
+    field: url.original
+falsepositives:
+- Crawlers, lab testing
+level: medium

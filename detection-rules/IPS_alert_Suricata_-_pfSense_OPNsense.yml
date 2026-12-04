@@ -1,0 +1,29 @@
+# Kibana rule_id: lab-ips-suricata-alerts | index: logs-pfsense_eve-*, logs-opnsense_eve-* | interval: 2m | from: now-7m | risk_score: 21 | enabled: true
+# Kibana severity mapping: event.severity 2 -> medium, 1 -> high (default low)
+title: IPS alert (Suricata) - pfSense / OPNsense
+id: 569c67a4-b70b-4b52-ba7f-957576d9586a
+status: experimental
+description: Forwards every Suricata IPS alert from both firewalls into Security alerts, prioritized by Suricata severity.
+author: Purple Team Cyber Range
+date: '2026-11-26'
+tags:
+- custom.ips
+- custom.suricata
+- custom.network
+logsource:
+  product: suricata
+  service: alert
+detection:
+  selection:
+    event.kind: alert
+  filter_category:
+    rule.category: Not Suspicious Traffic
+  filter_known:
+    rule.id: '2010939'
+    source.ip: 192.168.10.20
+    destination.ip: 10.10.10.30
+    destination.port: 5432
+  condition: selection and not 1 of filter_*
+falsepositives:
+- Noisy low-severity protocol anomalies
+level: low

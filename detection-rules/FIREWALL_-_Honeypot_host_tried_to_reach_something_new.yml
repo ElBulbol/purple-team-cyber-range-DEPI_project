@@ -1,0 +1,51 @@
+# Kibana rule_id: lab-honeypot-outbound-blocked | index: logs-* | interval: 1m | from: now-5m | risk_score: 73 | enabled: true
+# Kibana threshold: field destination.ip, value 1
+title: FIREWALL - Honeypot host tried to reach something new
+name: firewall_honeypot_host_tried_to_reach_something_new
+id: ec9ef6c7-cbb1-4b4d-8bd5-4c196d1b357d
+status: experimental
+description: 192.168.10.30 sent traffic the firewall blocked, other than its usual DNS, metadata and mDNS noise
+author: Purple Team Cyber Range
+date: '2026-11-26'
+tags:
+- attack.command-and-control
+- attack.t1071
+- custom.lab
+- custom.firewall
+- custom.honeypot-escape
+logsource:
+  product: pfsense
+  service: firewall
+detection:
+  selection:
+    data_stream.dataset: pfsense.log
+    event.action: block
+    source.ip: 192.168.10.30
+  filter_known:
+    destination.ip:
+    - 1.1.1.1
+    - 169.254.169.254
+    - 224.0.0.251
+  condition: selection and not filter_known
+falsepositives:
+- Gateway 192.168.122.1 traffic (consider excluding)
+level: high
+---
+title: FIREWALL - Honeypot host tried to reach something new (threshold)
+id: 2382afba-c8ce-5fdf-86f1-8b4333a14b6b
+status: experimental
+description: 192.168.10.30 sent traffic the firewall blocked, other than its usual DNS, metadata and mDNS noise
+author: Purple Team Cyber Range
+date: '2026-11-26'
+correlation:
+  type: event_count
+  rules:
+  - firewall_honeypot_host_tried_to_reach_something_new
+  group-by:
+  - destination.ip
+  timespan: 5m
+  condition:
+    gte: 1
+falsepositives:
+- Gateway 192.168.122.1 traffic (consider excluding)
+level: high

@@ -1,0 +1,34 @@
+# Kibana rule_id: lab-honeypot-suspicious-commands | index: logs-* | interval: 1m | from: now-5m | risk_score: 95 | enabled: true
+title: HONEYPOT - Downloader or payload command typed
+id: 8ff56cca-c59e-4db7-a048-142067a62e2c
+status: experimental
+description: wget, curl, tftp, chmod, base64, crontab or netcat typed in a Cowrie session
+author: Purple Team Cyber Range
+date: '2026-11-26'
+tags:
+- attack.command-and-control
+- attack.t1105
+- custom.lab
+- custom.honeypot
+- custom.cowrie
+- custom.malware
+logsource:
+  product: cowrie
+detection:
+  selection:
+    eventid: cowrie.command.input
+  keywords:
+    process.command_line|contains:
+    - wget
+    - curl
+    - tftp
+    - chmod
+    - base64
+    - crontab
+    - ncat
+    - netcat
+    - /dev/tcp/
+  condition: selection and keywords
+falsepositives:
+- None, honeypot
+level: critical

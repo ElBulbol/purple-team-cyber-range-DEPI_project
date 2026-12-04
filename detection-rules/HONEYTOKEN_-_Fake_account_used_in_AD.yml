@@ -1,0 +1,29 @@
+# Kibana rule_id: lab-honeytoken-account-used | index: logs-* | interval: 1m | from: now-360s | risk_score: 99 | enabled: true
+title: HONEYTOKEN - Fake account used in AD
+id: 7806adbd-abc6-4a69-81da-f2980e798245
+status: experimental
+description: Any logon or Kerberos request for a honeytoken account. Replace the names with your real dcept/honeytoken accounts.
+author: Purple Team Cyber Range
+date: '2026-11-26'
+tags:
+- attack.initial-access
+- attack.t1078.002
+- custom.lab
+- custom.honeytoken
+- custom.deception
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    event.code:
+    - '4624'
+    - '4625'
+    - '4768'
+    - '4771'
+    - '4776'
+    winlog.event_data.TargetUserName: svc_backup
+  condition: selection
+falsepositives:
+- None, decoy account
+level: critical

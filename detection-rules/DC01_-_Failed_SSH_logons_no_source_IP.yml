@@ -1,0 +1,48 @@
+# Kibana rule_id: lab-dc01-ssh-brute-force | index: logs-* | interval: 1m | from: now-360s | risk_score: 73 | enabled: true
+# Kibana threshold: field host.name, value 5
+title: DC01 - Failed SSH logons (no source IP)
+name: dc01_failed_ssh_logons_no_source_ip
+id: 3fd6133d-1193-457e-b8f2-e2068e435392
+status: experimental
+description: 5+ failed network-cleartext logons (4625, type 8) on DC01 in 5 minutes. Windows records no source IP for these.
+author: Purple Team Cyber Range
+date: '2026-11-26'
+tags:
+- attack.credential-access
+- attack.t1110
+- custom.lab
+- custom.windows
+- custom.ssh
+- custom.credential-access
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    event.code: '4625'
+    winlog.event_data.LogonType: '8'
+  filter_has_ip:
+    source.ip|exists: true
+  condition: selection and not filter_has_ip
+falsepositives:
+- None known
+level: high
+---
+title: DC01 - Failed SSH logons (no source IP) (threshold)
+id: c5fb5d4b-c45a-584c-8daa-89ac8566f28b
+status: experimental
+description: 5+ failed network-cleartext logons (4625, type 8) on DC01 in 5 minutes. Windows records no source IP for these.
+author: Purple Team Cyber Range
+date: '2026-11-26'
+correlation:
+  type: event_count
+  rules:
+  - dc01_failed_ssh_logons_no_source_ip
+  group-by:
+  - host.name
+  timespan: 5m
+  condition:
+    gte: 5
+falsepositives:
+- None known
+level: high

@@ -1,0 +1,48 @@
+# Kibana rule_id: lab-honeypot-host-ssh-failed | index: logs-* | interval: 1m | from: now-360s | risk_score: 73 | enabled: true
+# Kibana threshold: field source.ip, value 3
+title: HONEYPOT HOST - Failed logins on real admin SSH (2200)
+name: honeypot_host_failed_logins_on_real_admin_ssh_2200
+id: e2950546-afb0-4514-9479-1e38cf87423d
+status: experimental
+description: 3+ failed SSH logins from one IP on the honeypot host's real sshd in 5 minutes. Nobody legitimate guesses passwords here.
+author: Purple Team Cyber Range
+date: '2026-11-26'
+tags:
+- attack.credential-access
+- attack.t1110.001
+- custom.lab
+- custom.honeypot
+- custom.ssh
+- custom.credential-access
+logsource:
+  product: linux
+  service: auth
+detection:
+  selection:
+    event.dataset: system.auth
+    event.action: ssh_login
+    event.outcome: failure
+    host.name: edgefdebian
+  condition: selection
+falsepositives:
+- Admin typos
+level: high
+---
+title: HONEYPOT HOST - Failed logins on real admin SSH (2200) (threshold)
+id: ccbb2990-cf94-5fd5-b655-185c8fa74554
+status: experimental
+description: 3+ failed SSH logins from one IP on the honeypot host's real sshd in 5 minutes. Nobody legitimate guesses passwords here.
+author: Purple Team Cyber Range
+date: '2026-11-26'
+correlation:
+  type: event_count
+  rules:
+  - honeypot_host_failed_logins_on_real_admin_ssh_2200
+  group-by:
+  - source.ip
+  timespan: 5m
+  condition:
+    gte: 3
+falsepositives:
+- Admin typos
+level: high

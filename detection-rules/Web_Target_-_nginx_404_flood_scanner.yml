@@ -1,0 +1,45 @@
+# Kibana rule_id: lab-web-404-scan | index: logs-* | interval: 1m | from: now-360s | risk_score: 47 | enabled: true
+# Kibana threshold: field source.ip, value 30
+title: Web Target - nginx 404 flood (scanner)
+name: web_target_nginx_404_flood_scanner
+id: 7737cc77-efe6-4657-bf94-8c56563a5254
+status: experimental
+description: 30+ HTTP 404 responses to one IP in 5 minutes
+author: Purple Team Cyber Range
+date: '2026-11-26'
+tags:
+- attack.reconnaissance
+- attack.t1595.003
+- custom.lab
+- custom.web
+- custom.recon
+logsource:
+  category: webserver
+  product: nginx
+detection:
+  selection:
+    event.dataset: nginx.access
+    http.response.status_code: 404
+  condition: selection
+falsepositives:
+- Crawlers, broken links, lab testing
+level: medium
+---
+title: Web Target - nginx 404 flood (scanner) (threshold)
+id: b7f380ab-25aa-56ad-9ff9-1ce9b7f6e0d4
+status: experimental
+description: 30+ HTTP 404 responses to one IP in 5 minutes
+author: Purple Team Cyber Range
+date: '2026-11-26'
+correlation:
+  type: event_count
+  rules:
+  - web_target_nginx_404_flood_scanner
+  group-by:
+  - source.ip
+  timespan: 5m
+  condition:
+    gte: 30
+falsepositives:
+- Crawlers, broken links, lab testing
+level: medium

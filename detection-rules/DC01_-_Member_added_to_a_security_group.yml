@@ -1,0 +1,26 @@
+# Kibana rule_id: lab-dc01-group-membership | index: logs-* | interval: 1m | from: now-5m | risk_score: 73 | enabled: true
+title: DC01 - Member added to a security group
+id: 5ffc51fc-eb77-40e8-a3b3-907a31658b27
+status: experimental
+description: Events 4728, 4732, 4756
+author: Purple Team Cyber Range
+date: '2026-11-26'
+tags:
+- attack.persistence
+- attack.t1098
+- custom.lab
+- custom.windows
+- custom.privilege-escalation
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    event.code:
+    - '4728'
+    - '4732'
+    - '4756'
+  condition: selection
+falsepositives:
+- Legitimate admin changes
+level: high

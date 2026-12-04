@@ -1,0 +1,47 @@
+# Kibana rule_id: lab-honeypot-commands | index: logs-* | interval: 1m | from: now-360s | risk_score: 73 | enabled: true
+# Kibana threshold: field session, value 1 (one alert per session)
+title: HONEYPOT - Attacker running commands in fake shell
+name: honeypot_attacker_running_commands_in_fake_shell
+id: 71e83047-009f-4d17-ac64-41337a34587d
+status: experimental
+description: Commands typed in a Cowrie session. One alert per session per run.
+author: Purple Team Cyber Range
+date: '2026-11-26'
+tags:
+- attack.execution
+- attack.t1059.004
+- custom.lab
+- custom.honeypot
+- custom.cowrie
+logsource:
+  product: cowrie
+detection:
+  selection:
+    eventid: cowrie.command.input
+  filter_exit:
+    process.command_line:
+    - exit
+    - logout
+  condition: selection and not filter_exit
+falsepositives:
+- None, honeypot
+level: high
+---
+title: HONEYPOT - Attacker running commands in fake shell (threshold)
+id: fcf01e56-9bae-5830-98f8-71571191229c
+status: experimental
+description: Commands typed in a Cowrie session. One alert per session per run.
+author: Purple Team Cyber Range
+date: '2026-11-26'
+correlation:
+  type: event_count
+  rules:
+  - honeypot_attacker_running_commands_in_fake_shell
+  group-by:
+  - session
+  timespan: 5m
+  condition:
+    gte: 1
+falsepositives:
+- None, honeypot
+level: high

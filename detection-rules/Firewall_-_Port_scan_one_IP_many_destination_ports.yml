@@ -1,0 +1,45 @@
+# Kibana rule_id: lab-firewall-port-scan | index: logs-* | interval: 1m | from: now-5m | risk_score: 47 | enabled: true
+# Kibana threshold: field source.ip, value 20, cardinality destination.port >= 20
+title: Firewall - Port scan (one IP, many destination ports)
+name: firewall_port_scan_one_ip_many_destination_ports
+id: e205bae8-afb5-4385-8c8f-c9be3a6728ef
+status: experimental
+description: 20+ different destination ports from one source IP in 5 minutes
+author: Purple Team Cyber Range
+date: '2026-11-26'
+tags:
+- attack.discovery
+- attack.t1046
+- custom.lab
+- custom.firewall
+- custom.recon
+logsource:
+  product: pfsense
+  service: firewall
+detection:
+  selection:
+    data_stream.dataset: pfsense.log
+  condition: selection
+falsepositives:
+- Vulnerability scanners, lab testing
+level: medium
+---
+title: Firewall - Port scan (one IP, many destination ports) (threshold)
+id: 0f6e40bc-ceed-5a88-a671-83956ef74091
+status: experimental
+description: 20+ different destination ports from one source IP in 5 minutes
+author: Purple Team Cyber Range
+date: '2026-11-26'
+correlation:
+  type: value_count
+  rules:
+  - firewall_port_scan_one_ip_many_destination_ports
+  group-by:
+  - source.ip
+  timespan: 5m
+  condition:
+    gte: 20
+    field: destination.port
+falsepositives:
+- Vulnerability scanners, lab testing
+level: medium

@@ -1,0 +1,24 @@
+# Kibana rule_id: lab-honeypot-login-success | index: logs-* | interval: 1m | from: now-360s | risk_score: 73 | enabled: true
+title: HONEYPOT - Attacker logged into Cowrie
+id: 787b208f-01e3-404d-a3c0-8872099960ba
+status: experimental
+description: A login to the fake SSH shell succeeded. Only the six userdb pairs work, so this is an attacker or your own test.
+author: Purple Team Cyber Range
+date: '2026-11-26'
+tags:
+- attack.initial-access
+- attack.t1078
+- attack.credential-access
+- attack.t1110
+- custom.lab
+- custom.honeypot
+- custom.cowrie
+logsource:
+  product: cowrie
+detection:
+  selection:
+    eventid: cowrie.login.success
+  condition: selection
+falsepositives:
+- None, honeypot
+level: high

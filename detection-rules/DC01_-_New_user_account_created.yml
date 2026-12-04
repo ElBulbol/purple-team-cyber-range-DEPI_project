@@ -1,0 +1,23 @@
+# Kibana rule_id: lab-dc01-user-created | index: logs-* | interval: 1m | from: now-5m | risk_score: 73 | enabled: true
+title: DC01 - New user account created
+id: ea44f429-a13b-4758-a678-014abf4b9931
+status: experimental
+description: Event 4720. Nobody should create accounts in the lab unless it's you.
+author: Purple Team Cyber Range
+date: '2026-11-26'
+tags:
+- attack.persistence
+- attack.t1136.002
+- custom.lab
+- custom.windows
+- custom.persistence
+logsource:
+  product: windows
+  service: security
+detection:
+  selection:
+    event.code: '4720'
+  condition: selection
+falsepositives:
+- Legitimate admin account creation
+level: high

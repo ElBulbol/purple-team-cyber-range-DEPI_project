@@ -1,0 +1,24 @@
+# Kibana rule_id: lab-windows-log-cleared | index: logs-* | interval: 1m | from: now-360s | risk_score: 90 | enabled: true
+title: Windows - Event log cleared
+id: 7453afdd-7bad-427a-9b36-6f22ebcf6501
+status: experimental
+description: Security log cleared (1102) or System log cleared (104)
+author: Purple Team Cyber Range
+date: '2026-11-26'
+tags:
+- attack.defense-evasion
+- attack.t1070.001
+- custom.lab
+- custom.windows
+- custom.defense-evasion
+logsource:
+  product: windows
+detection:
+  selection:
+    event.code:
+    - '1102'
+    - '104'
+  condition: selection
+falsepositives:
+- Planned log maintenance
+level: critical
