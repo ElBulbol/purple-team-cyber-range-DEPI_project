@@ -463,7 +463,7 @@ const NODES=[
     "LAN 192.168.10.1"
    ]
   ],
-  "tags": [["info","Suricata IDS/IPS"]],
+  "tags": [["info","Suricata IDS"]],
   "sub": "Boundary: Internet to DMZ (not a zone)",
   "details": [
    [
@@ -471,7 +471,7 @@ const NODES=[
     "pfSense CE 2.8.x (libvirt: Pfsense)"
    ],
    [
-    "Suricata IDS/IPS",
+    "Suricata IDS",
     "Installed on the firewall host, inline on the WAN interface (192.168.122.124). Internet -> DMZ packets pass through it before they reach the DMZ. Shown as the Suricata tile chained to the right of this firewall."
    ],
    [
@@ -627,7 +627,7 @@ const NODES=[
     "LAN 10.10.10.1"
    ]
   ],
-  "tags": [["info","Suricata IDS/IPS"]],
+  "tags": [["info","Suricata IDS"]],
   "sub": "Boundary: DMZ to internal (not a zone)",
   "details": [
    [
@@ -635,7 +635,7 @@ const NODES=[
     "OPNsense (libvirt: opensense_transit)"
    ],
    [
-    "Suricata IDS/IPS",
+    "Suricata IDS",
     "Installed on the firewall host, on the transit (WAN) interface 192.168.10.40. DMZ -> internal traffic passes through it before it reaches 10.10.10.0/24. Shown as the Suricata tile chained to the right of this firewall."
    ],
    [
@@ -686,12 +686,12 @@ const NODES=[
     "inline on WAN 192.168.122.124"
    ]
   ],
-  "tags": [["info","Suricata IDS/IPS"]],
+  "tags": [["info","Suricata IDS"]],
   "sub": "Chained to Edge Firewall (pfSense) - same host",
   "details": [
    [
     "Engine",
-    "Suricata IDS/IPS, installed on the pfSense host itself - not a separate VM. The chain connector marks co-location."
+    "Suricata IDS, installed on the pfSense host itself - not a separate VM. The chain connector marks co-location."
    ],
    [
     "Position",
@@ -704,7 +704,7 @@ const NODES=[
   ],
   "cx": 426,
   "cy": 340,
-  "ip": "IDS / IPS"
+  "ip": "IDS"
  },
  {
   "id": "suricata-internal",
@@ -720,7 +720,7 @@ const NODES=[
     "on transit 192.168.10.40"
    ]
   ],
-  "tags": [["info","Suricata IDS/IPS"]],
+  "tags": [["info","Suricata IDS"]],
   "sub": "Chained to Internal Firewall (OPNsense) - same host",
   "details": [
    [
@@ -738,7 +738,7 @@ const NODES=[
   ],
   "cx": 1075,
   "cy": 340,
-  "ip": "IDS / IPS"
+  "ip": "IDS"
  },
  {
   "id": "data",
@@ -1099,7 +1099,7 @@ const LINKS=[
   "details": [
    [
     "Meaning",
-    "The two parallel chain lines mean the Suricata tile runs on the Edge Firewall itself: Suricata IDS/IPS is software installed on the pfSense host, not a separate machine."
+    "The two parallel chain lines mean the Suricata tile runs on the Edge Firewall itself: Suricata IDS is software installed on the pfSense host, not a separate machine."
    ],
    [
     "Position",
@@ -1849,11 +1849,11 @@ const LEGEND_ROWS=[
  ],
  [
   "Suricata IPS",
-  "Meerkat tile chained to a firewall = Suricata IDS/IPS installed on that firewall host, inline on its inspected interface. Traffic dots pass through the firewall as before; its syslog / EVE JSON telemetry leaves from it"
+  "Meerkat tile chained to a firewall = Suricata IDSinstalled on that firewall host, inline on its inspected interface. Traffic dots pass through the firewall as before; its syslog / EVE JSON telemetry leaves from it"
  ],
  [
   "Symbols",
-  "cloud = Internet, wall = firewall, rack = server, honey pot = honeypot, cylinder = database, directory = domain controller, monitor = workstation, rack stack = Fleet, magnifier = SIEM, robot = Alert Bot, bubbles = Discord, meerkat = Suricata IDS/IPS"
+  "cloud = Internet, wall = firewall, rack = server, honey pot = honeypot, cylinder = database, directory = domain controller, monitor = workstation, rack stack = Fleet, magnifier = SIEM, robot = Alert Bot, bubbles = Discord, meerkat = Suricata IDS"
  ],
  [
   "Namespaces",
